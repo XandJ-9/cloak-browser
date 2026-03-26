@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>CloakBrowser 指纹验证</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 800px; margin: 40px auto; padding: 0 20px; background: #1a1a2e; color: #e0e0e0; }
+    h1 { color: #00d4ff; border-bottom: 2px solid #00d4ff; padding-bottom: 10px; }
+    h2 { color: #7ec8e3; margin-top: 30px; }
+    table { width: 100%; border-collapse: collapse; margin: 10px 0; }
+    th, td { text-align: left; padding: 8px 12px; border: 1px solid #333; }
+    th { background: #16213e; color: #00d4ff; width: 200px; }
+    td { background: #0f3460; }
+    .pass { color: #00ff88; font-weight: bold; }
+    .fail { color: #ff4444; font-weight: bold; }
+    .info { color: #ffd700; }
+    #canvas-test { border: 1px solid #333; margin: 10px 0; }
+    .section { background: #16213e; border-radius: 8px; padding: 15px; margin: 15px 0; }
+  </style>
+</head>
+<body>
+  <h1>🛡️ CloakBrowser 指纹验证面板</h1>
+
+  <div class="section">
+    <h2>Navigator 属性</h2>
+    <table id="nav-table"></table>
+  </div>
+
+  <div class="section">
+    <h2>Screen 属性</h2>
+    <table id="screen-table"></table>
+  </div>
+
+  <div class="section">
+    <h2>Canvas 指纹测试</h2>
+    <canvas id="canvas-test" width="300" height="60"></canvas>
+    <p>Canvas Hash: <span id="canvas-hash" class="info">计算中...</span></p>
+    <p>多次采样一致性: <span id="canvas-consistency">检测中...</span></p>
+  </div>
+
+  <div class="section">
+    <h2>WebGL 信息</h2>
+    <table id="webgl-table"></table>
+  </div>
+
+  <div class="section">
+    <h2>隔离验证</h2>
+    <table id="isolation-table"></table>
+  </div>
+
+  <script>
+    // ==================== Navigator 检测 ====================
+    const navProps = {
+      'userAgent': navigator.userAgent,
+      'platform': navigator.platform,
+      'hardwareConcurrency': navigator.hardwareConcurrency,
+      'deviceMemory': navigator.deviceMemory,
+      'maxTouchPoints': navigator.maxTouchPoints,
+      'languages': JSON.stringify(navigator.languages),
+      'vendor': navigator.vendor,
+    };
+
+    const expectedNav = {
+      'userAgent': 'Chrome/124.0.0.0',
+      'platform': 'Win32',
+      'hardwareConcurrency': 8,
+      'deviceMemory': 8,
+      'maxTouchPoints': 0,
+      'vendor': 'Google Inc.',
+    };
+
+    const navTable = document.getElementById('nav-table');
+    for (const [key, value] of Object.entries(navProps)) {
+      const tr = document.createElement('tr');
+      const expected = expectedNav[key];
+      let match = '';
+      if (expected !== undefined) {
+        const isMatch = String(value).includes(String(expected));
+        match = isMatch
+          ? '<span class="pass">✓ 匹配</span>'
+          : '<span class="fail">✗ 未匹配</span>';
+      }
+      tr.innerHTML = `<th>${key}</th><td>${value} ${match}</td>`;
+      navTable.appendChild(tr);
+    }
+
+    // ==================== Screen 检测 ====================
+    const screenProps = {
+      'width': screen.width,
+      'height': screen.height,
+      'availWidth': screen.availWidth,
+      'availHeight': screen.availHeight,
+      'colorDepth': screen.colorDepth,
+    };
+
+    const screenTable = document.getElementById('screen-table');
+    for (const [key, value] of Object.entries(screenProps)) {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<th>screen.${key}</th><td>${value}</td>`;
+      screenTable.appendChild(tr);
+    }
+
+    // ==================== Canvas 指纹 ====================
+    function drawCanvasFingerprint(canvas) {
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#f60';
+      ctx.fillRect(0, 0, 300, 60);
+      ctx.fillStyle = '#069';
+      ctx.font = '14px Arial';
+      ctx.fillText('CloakBrowser Canvas Fingerprint Test 🔒', 10, 20);
+      ctx.fillStyle = 'rgba(102, 204, 0, 0.7)';
+      ctx.fillRect(50, 30, 200, 20);
+      return canvas.toDataURL();
+    }
+
+    const canvas = document.getElementById('canvas-test');
+    const hash1 = drawCanvasFingerprint(canvas);
+
+    // 简单哈希
+    async function simpleHash(str) {
+      const encoder = new TextEncoder();
+      const data = encoder.encode(str);
+      const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+      const hashArray = Array.from(new Uint8Array(hashBuffer));
+      return hashArray.map(b => b.toString(16).padStart(2, '0')).join('').substring(0, 16);
+    }
+
+    simpleHash(hash1).then(h => {
+      document.getElementById('canvas-hash').textContent = h;
+    });
+
+    // 检测 Canvas 噪声：多次采样应产生不同结果
+    const samples = [];
+    for (let i = 0; i < 5; i++) {
+      const tempCanvas = document.createElement('canvas');
+      tempCanvas.width = 300;
+      tempCanvas.height = 60;
+      samples.push(drawCanvasFingerprint(tempCanvas));
+    }
+    const allSame = samples.every(s => s === samples[0]);
+    const consistencyEl = document.getElementById('canvas-consistency');
+    if (allSame) {
+      consistencyEl.innerHTML = '<span class="fail">所有采样一致 — Canvas 噪声未生效</span>';
+    } else {
+      consistencyEl.innerHTML = '<span class="pass">✓ 采样结果不一致 — Canvas 噪声已生效</span>';
+    }
+
+    // ==================== WebGL 检测 ====================
+    const webglTable = document.getElementById('webgl-table');
+    try {
+      const glCanvas = document.createElement('canvas');
+      const gl = glCanvas.getContext('webgl');
+      if (gl) {
+        const debugInfo = gl.getExtension('WEBGL_debug_renderer_info');
+        const props = {};
+        if (debugInfo) {
+          props['Unmasked Vendor'] = gl.getParameter(debugInfo.UNMASKED_VENDOR_WEBGL);
+          props['Unmasked Renderer'] = gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL);
+        }
+        props['GL Vendor'] = gl.getParameter(gl.VENDOR);
+        props['GL Renderer'] = gl.getParameter(gl.RENDERER);
+        props['GL Version'] = gl.getParameter(gl.VERSION);
+
+        for (const [key, value] of Object.entries(props)) {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `<th>${key}</th><td>${value}</td>`;
+          webglTable.appendChild(tr);
+        }
+      }
+    } catch (e) {
+      webglTable.innerHTML = '<tr><td>WebGL 不可用</td></tr>';
+    }
+
+    // ==================== 隔离验证 ====================
+    const isolationTable = document.getElementById('isolation-table');
+    const testKey = 'cloak_isolation_test';
+    const existing = localStorage.getItem(testKey);
+    const timestamp = new Date().toISOString();
+    localStorage.setItem(testKey, timestamp);
+
+    const partitionInfo = {
+      'Partition Cookie 测试': existing
+        ? `上次值: ${existing} (同一 partition)`
+        : '<span class="pass">✓ 首次访问，无历史数据</span>',
+      '当前写入时间': timestamp,
+      '提示': '打开第二个窗口（不同 partition）访问此页面，应看不到此处的数据',
+    };
+
+    for (const [key, value] of Object.entries(partitionInfo)) {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<th>${key}</th><td>${value}</td>`;
+      isolationTable.appendChild(tr);
+    }
+  </script>
+</body>
+</html>

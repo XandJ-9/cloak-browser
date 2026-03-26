@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self';">
+  <title>CloakBrowser</title>
+  <link rel="stylesheet" href="browser.css">
+</head>
+<body>
+  <!-- ==================== 标签栏 ==================== -->
+  <div id="tab-bar">
+    <div id="tabs-container"></div>
+    <button id="btn-new-tab" title="新建标签页">+</button>
+  </div>
+
+  <!-- ==================== 工具栏 ==================== -->
+  <div id="toolbar">
+    <div id="nav-buttons">
+      <button id="btn-back" title="后退" disabled>&#9664;</button>
+      <button id="btn-forward" title="前进" disabled>&#9654;</button>
+      <button id="btn-reload" title="刷新">&#8635;</button>
+      <button id="btn-home" title="主页">&#8962;</button>
+    </div>
+    <div id="url-bar-container">
+      <span id="security-indicator">&#128274;</span>
+      <input id="url-input" type="text" placeholder="输入网址或搜索..." spellcheck="false" autocomplete="off">
+      <span id="loading-indicator" class="hidden">⏳</span>
+    </div>
+    <div id="toolbar-actions">
+      <button id="btn-devtools" title="开发者工具">&#128295;</button>
+    </div>
+  </div>
+
+  <!-- ==================== Webview 容器 ==================== -->
+  <div id="webview-container"></div>
+
+  <script src="../../dist/browser-ui.js"></script>
+</body>
+</html>

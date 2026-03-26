@@ -1,0 +1,48 @@
+{
+  "name": "cloak-browser",
+  "version": "0.1.0",
+  "description": "基于 Chromium 的反指纹隐私浏览器",
+  "main": "dist/main.js",
+  "author": "CloakBrowser",
+  "scripts": {
+    "copy-config": "node -e \"const fs=require('fs');fs.mkdirSync('dist/config',{recursive:true});fs.copyFileSync('src/config/default-fingerprint.json','dist/config/default-fingerprint.json')\"",
+    "build": "tsc && npm run copy-config",
+    "start": "npm run build && electron .",
+    "dev": "npm run build && electron .",
+    "pack": "npm run build && electron-builder --dir",
+    "dist": "npm run build && electron-builder"
+  },
+  "build": {
+    "appId": "com.cloakbrowser.app",
+    "productName": "CloakBrowser",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "src/ui/**/*",
+      "src/test/**/*"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "dir",
+          "arch": ["x64"]
+        }
+      ],
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "CloakBrowser"
+    }
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^26.8.1",
+    "typescript": "^5.7.0"
+  }
+}
